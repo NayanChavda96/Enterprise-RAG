@@ -196,3 +196,5 @@ https://github.com/user-attachments/assets/your-uploaded-video-id
 <img width="1508" height="825" alt="logfire-observability" src="https://github.com/user-attachments/assets/8a1419e4-a406-48c3-90ac-c0d5c7d549f9" />
 
 <img width="1512" height="827" alt="langsmith-trace" src="https://github.com/user-attachments/assets/10cd1cd4-f0d4-4e5d-bbc3-4a0f6079fac7" />
+
+https://github.com/user-attachments/assets/6ab12024-57e7-4fa8-b7a9-f908837a1123
