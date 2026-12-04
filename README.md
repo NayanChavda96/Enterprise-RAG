@@ -1,19 +1,19 @@
 # Enterprise Agentic RAG (Scalable Pipeline)
 
-A production-grade, enterprise-level RAG system built with **LangGraph**, **Portkey LLM Gateway**, **OpenAI**, and **Jina AI Embeddings/Reranker**. The system distinguishes between technical "True Data" and random "Noisy Data" using semantic re-ranking, history-aware planning, and NeMo Guardrails for input/output safety.
+A production-grade, enterprise-level RAG system built with **LangGraph**, **Groq**, and **Jina AI Embeddings/Reranker**. The system distinguishes between technical "True Data" and random "Noisy Data" using semantic re-ranking, history-aware planning, and NeMo Guardrails for input/output safety.
 
 ## Key Features
 
 - **Agentic Intelligence**: LangGraph for cyclic reasoning, multi-step planning, and conversation memory.
 - **Guardrails**: NeMo Guardrails gate blocks off-topic, jailbreak, and injection inputs before any retrieval.
-- **LLM Gateway**: Portkey routes all LLM calls with automatic fallback between OpenAI and Anthropic via your configured Portkey virtual providers.
+- **High-Speed LLM Inference**: Powered by **Groq** (`openai/gpt-oss-120b`) for low-latency planning and answer synthesis.
 - **Enterprise Search**: Qdrant Cloud for high-performance vector search + Jina AI Reranker API for semantic reranking.
 - **Jina AI Embeddings**: `jina-embeddings-v3` (1024-dim) via Jina API, with local `mxbai-embed-large-v1` fallback.
 - **Local Document Parsing**: PDF, HTML, TXT, DOCX, PPTX parsed entirely on-device — no external OCR service.
 - **Observability**: Full trace nesting with **Pydantic Logfire** and **LangSmith** across every agent node.
 - **Metrics**: Prometheus `/metrics` endpoint with custom RAG and guardrails counters.
 - **Synchronous `/query`**: The LangGraph pipeline runs directly inside the `/query` endpoint and returns the final answer.
-- **API Key & Rate Limiting**: Optional bearer-token auth and Redis-backed (or in-memory) rate limiting.
+- **API Key & Rate Limiting**: Optional bearer-token auth and in-memory (or Upstash Redis-backed) rate limiting.
 - **Evaluation Suite**: RAGAS-powered eval pipeline (6 metrics) with a dedicated Streamlit demo app and a headless `evals/run_evals.py` script.
 
 ---
@@ -43,7 +43,7 @@ graph TD
 ├── app/
 │   ├── agents/
 │   │   └── nodes/       # Planner, Retriever, Responder LangGraph nodes
-│   ├── gateway/         # Portkey LLM gateway — primary + fallback Groq routing
+│   ├── gateway/         # LLM client configured for Groq inference
 │   ├── guardrails/      # NeMo Guardrails input/output filtering
 │   ├── ingestion/
 │   │   ├── chunking/    # Paragraph-based text splitter (1500 char max)
@@ -52,6 +52,7 @@ graph TD
 │   │   └── retrieval/   # Jina AI embeddings + Qdrant search + Jina AI reranking
 │   ├── config.py        # Centralized environment variable management
 │   └── main.py          # FastAPI entrypoint — guardrails gate + /query endpoint
+├── assets/              # Demo screenshots and visual media
 ├── evals/               # RAGAS evaluation suite + Streamlit 3-tab demo
 ├── ui/                  # Streamlit chat interface with reasoning step transparency
 ├── processed_data/      # Auto-generated — parsed & chunked JSON output per document
@@ -68,126 +69,121 @@ graph TD
 | Layer | Technology |
 |-------|-----------|
 | Orchestration | LangChain + LangGraph |
-| LLMs | OpenAI `gpt-5-mini` + Anthropic fallback via **Portkey** gateway |
+| LLMs | Groq (`openai/gpt-oss-120b`) |
 | Guardrails | NeMo Guardrails |
 | Vector DB | Qdrant Cloud |
 | Reranking | Jina AI Reranker API (`jina-reranker-v3`) |
 | Embeddings | Jina AI `jina-embeddings-v3` (1024-dim) + local mxbai fallback |
 | Document Parsing | pypdf + pdfplumber (local, no OCR service) |
+| Persistence & Cache | In-Memory (optional Neon Postgres + Upstash Redis) |
 | Observability | Pydantic Logfire + LangSmith |
 | Evaluation | RAGAS + custom Tool Correctness (Jaccard) |
 
 ---
 
-## Getting Started
+# Quickstart: Running Enterprise Agentic RAG
 
-### 1. Install dependencies
+## Prerequisites
+- Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) installed
+- API keys for **Groq**, **Jina AI**, and **Qdrant Cloud**
 
-```powershell
-python -m venv tenvv
-.\tenvv\Scripts\activate
-pip install -r requirements.txt
+---
+
+## 1. Install Dependencies
+```bash
+uv sync
+```
+*(Optional)* Install document parsers for `.docx`, `.pptx`, and fallback PDF tables:
+```bash
+uv pip install unstructured python-docx python-pptx pdfplumber
 ```
 
-### 2. Configure environment
+---
 
-Create a `.env` file with the following keys:
+## 2. Configure Environment Variables
+Create a `.env` file in the project root:
 
 ```env
-# OpenAI LLM
-OPENAI_API_KEY = "..."
+# LLM (Groq)
+GROQ_API_KEY=your_groq_api_key
+MAX_CONTEXT_CHARS=6000
+LLM_MODEL=openai/gpt-oss-120b
 
-# LLM Gateway
-PORTKEY_API_KEY = "..."
+# Embeddings & Reranker (Jina AI)
+JINA_API_KEY=your_jina_api_key
 
-# Jina AI Embeddings + Reranker API
-JINA_API_KEY = "..."
+# Vector DB (Qdrant Cloud)
+QDRANT_CLUSTER_ENDPOINT=[https://your-cluster.cloud.qdrant.io](https://your-cluster.cloud.qdrant.io)
+QDRANT_API_KEY=your_qdrant_api_key
 
-# Vector DB
-QDRANT_API_KEY = "..."
-QDRANT_CLUSTER_ENDPOINT = "https://your-cluster.cloud.qdrant.io:6333"
+# Persistence & Cache (Leave blank for in-memory mode, or add Neon/Upstash URLs)
+NEON_DB_URL=
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
 
-# Production persistence (Neon) & cache (Upstash Redis)
-NEON_DB_URL = "postgresql://user:password@host.neon.tech/enterprise_rag?sslmode=require"
-UPSTASH_REDIS_REST_URL = "https://your-db.upstash.io"
-UPSTASH_REDIS_REST_TOKEN = "your-upstash-token"
+# API Safety
+RAG_API_KEY=
+RATE_LIMIT_PER_MINUTE=20
 
-# API safety
-RAG_API_KEY = ""                       # set in production to require bearer auth
-RATE_LIMIT_PER_MINUTE = 20
+# Observability (Optional)
+LOGFIRE_TOKEN=
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT=[https://api.smith.langchain.com](https://api.smith.langchain.com)
+LANGSMITH_API_KEY=your_langsmith_api_key
+LANGSMITH_PROJECT=Enterprise RAG
 
-# Observability
-LOGFIRE_TOKEN = "..."
-LANGSMITH_API_KEY = "..."
-LANGSMITH_PROJECT = "enterprise_rag"
-LANGSMITH_TRACING = true
-LANGSMITH_ENDPOINT = https://api.smith.langchain.com
-
-# Evals
-JUDGE_OPENAI_API_KEY = "..."
-
-# Backend (for Streamlit UI)
-BACKEND_URL = "http://localhost:8000"
+# Frontend Target
+BACKEND_URL=http://localhost:8000
 ```
 
-### 3. Run data ingestion
+---
 
-Parses all documents in `DATA/`, chunks them, saves metadata to `processed_data/`, and indexes vectors into Qdrant.
-
-```powershell
-python -m app.ingestion.processor DATA --wipe
+## 3. Ingest Documents into Qdrant
+Parse documents in `DATA/`, chunk text, generate 1024-dim embeddings, and index vectors into Qdrant:
+```bash
+uv run python -m app.ingestion.processor DATA --wipe
 ```
 
-> Pass `--wipe` to drop and recreate the Qdrant collection. Omit it to append to an existing collection.
+---
 
-### 4. Launch the app
+## 4. Launch the Application
 
-The `/query` endpoint runs the LangGraph pipeline synchronously. You only need the FastAPI server and (optionally) the Streamlit UI. Redis and Postgres are managed by Upstash and Neon; no local persistence services are required.
-
-> **Tip:** You can verify all external connections before starting the server:
-> ```bash
-> python -m app.services.health.connection_checker
-> ```
-
-```powershell
-# Terminal 1 — FastAPI backend
-uvicorn app.main:app --reload --port 8000
-
-# Terminal 2 — Streamlit UI
-streamlit run ui/app.py
+**Terminal 1 — FastAPI Backend:**
+```bash
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-### 5. Query the API
-
-```powershell
-curl -X POST "http://localhost:8000/query" `
-  -H "Content-Type: application/json" `
-  -d '{"q": "How do I start Redis for a Kubernetes work queue?", "thread_id": "user-1"}'
-
-# Response: {"question": "...", "answer": "...", "thought_process": [...], "status": "...", "sources": [...]}
+**Terminal 2 — Streamlit UI:**
+```bash
+uv run streamlit run ui/app.py
 ```
 
-### 6. Run the eval suite
+---
 
-```powershell
-# Headless CLI runner (requires backend on :8000)
-python -m evals.run_evals
-
-# Or use the Streamlit demo
-streamlit run evals/app.py
+## 5. Run Evaluations (Optional)
+With the FastAPI server running on `:8000`:
+```bash
+uv run python -m evals.run_evals
 ```
 
-### 7. Run tests locally
+---
 
-```powershell
-# Lint + format checks
-ruff check app tests evals
-ruff format --check app tests evals
+## 6. Demo & Screenshots
 
-# Unit tests
-$env:LOGFIRE_IGNORE_NO_CONFIG=1
-pytest tests/
-```
+### Live Walkthrough (Video)
+
+https://github.com/user-attachments/assets/your-uploaded-video-id
+
+### Screenshots
+
+**1. Data Ingestion & Qdrant Indexing**
+![Data Ingestion](assets/ingestion-output.png)
+
+**2. Streamlit UI — Technical Retrieval & Reasoning Steps**
+![Technical Query Demo](assets/streamlit-technical-query.png)
+
+**3. Guardrails Block & LangSmith Observability Trace**
+![Guardrails and LangSmith Trace](assets/guardrails-langsmith-trace.png)
 
 ---
 
