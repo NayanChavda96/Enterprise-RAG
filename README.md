@@ -188,3 +188,11 @@ https://github.com/user-attachments/assets/your-uploaded-video-id
 ---
 
 *Built for High-Scale Enterprise Document Intelligence.*
+
+<img width="1208" height="364" alt="guardrails-enforcement" src="https://github.com/user-attachments/assets/85d081e7-5751-4378-9a12-ec5f74d8b4a5" />
+
+<img width="1211" height="546" alt="conversational-memory" src="https://github.com/user-attachments/assets/fd53d3ee-ab46-4e65-a8c6-33a16854bb51" />
+
+<img width="1508" height="825" alt="logfire-observability" src="https://github.com/user-attachments/assets/8a1419e4-a406-48c3-90ac-c0d5c7d549f9" />
+
+<img width="1512" height="827" alt="langsmith-trace" src="https://github.com/user-attachments/assets/10cd1cd4-f0d4-4e5d-bbc3-4a0f6079fac7" />
